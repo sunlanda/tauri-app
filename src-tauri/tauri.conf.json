@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MorningBriefing",
+  "version": "0.1.0",
+  "identifier": "com.sunlanda.newsbriefing",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "晨读 · AI 科技早报",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "News",
+    "shortDescription": "AI 科技早报：每天 10 条简报，支持人声播讲",
+    "longDescription": "每天汇总国内外 AI、大模型与国内科技行业的大小事，整理成 10 条简报，支持人声播讲（可设置音色性别与语气）、回退/前进 15 秒、上一条/下一条等播放控制。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}
