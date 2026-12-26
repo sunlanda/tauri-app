@@ -1,0 +1,143 @@
+name: Build & Release
+
+# 触发方式：
+#   1) 推送 v* 标签（推荐）：git tag v0.1.0 && git push origin v0.1.0
+#   2) 在 Actions 页面手动运行（workflow_dispatch），填写要发布的 tag
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布（或重新构建）的版本 tag，例如 v0.1.0'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    name: 创建 / 复用 GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.result }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: 解析 tag
+        id: tag
+        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+
+      - name: 确保 Release 存在
+        id: release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = '${{ steps.tag.outputs.tag }}';
+            const { owner, repo } = context.repo;
+
+            try {
+              const { data } = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+              core.info(`Release 已存在，复用: ${data.html_url}`);
+              return data.id;
+            } catch (e) {
+              if (e.status !== 404) throw e;
+            }
+
+            const body = [
+              '## 晨读 · AI 科技早报 ' + tag + '（MVP）',
+              '',
+              '每天汇总国内外 AI / 大模型 / 国内科技行业大小事，整理成 10 条简报的桌面早报应用。支持人声播讲、回退 / 前进 15 秒、上一条 / 下一条、暂停续播，音色性别与语气可在设置中调整。',
+              '',
+              '### 下载',
+              '',
+              '| 平台 | 文件 |',
+              '| --- | --- |',
+              '| Windows 10/11 (x64) | `MorningBriefing_*_x64-setup.exe`（推荐，NSIS 安装包）或 `MorningBriefing_*_x64_en-US.msi` |',
+              '| macOS 12+ (Apple Silicon) | `MorningBriefing_*_aarch64.dmg` |',
+              '| Linux (x64) | `*_amd64.AppImage`（免安装）、`*_amd64.deb`（Debian/Ubuntu）、`*.x86_64.rpm`（Fedora/RHEL） |',
+              '',
+              '### 首次打开提示',
+              '',
+              '- **Windows**：安装包未购买代码签名证书，SmartScreen 提示「已保护你的电脑」时点「更多信息 → 仍要运行」。',
+              '- **macOS**：应用未签名 / 未公证，首次打开请右键应用图标选「打开」，或在终端执行 `xattr -cr /Applications/MorningBriefing.app`。',
+              '- **Linux AppImage**：下载后 `chmod +x *.AppImage` 再运行；需要系统已安装 `libwebkit2gtk-4.1`。',
+              '',
+              '### 版本说明',
+              '',
+              '- 首版数据为内置 Mock 示例数据（5 天 × 10 条），本地 SQLite 存储；每日 05:00 抓取与云端数据库已预留接入点。',
+              '- 播报使用系统 Web Speech 语音引擎，可用音色取决于系统安装的中文语音包（Win11 一般自带「晓晓」「云希」等）。',
+            ].join('\n');
+
+            const { data } = await github.rest.repos.createRelease({
+              owner,
+              repo,
+              tag_name: tag,
+              name: '晨读 · AI 科技早报 ' + tag,
+              body,
+              draft: false,
+              prerelease: false,
+            });
+            core.info(`已创建 Release: ${data.html_url}`);
+            return data.id;
+
+  build:
+    name: 打包 ${{ matrix.name }}
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (x64)
+            platform: windows-latest
+            args: ''
+          - name: macOS (Apple Silicon)
+            platform: macos-latest
+            args: '--target aarch64-apple-darwin'
+          - name: Linux (x64)
+            platform: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本取自 package.json 的 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
+
+      - name: Rust 编译缓存
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: 安装 Linux 打包依赖
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: 运行前端单测
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: 打包并上传到 Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          tagName: ${{ needs.create-release.outputs.tag }}
+          args: ${{ matrix.args }}

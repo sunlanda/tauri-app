@@ -20,6 +20,20 @@
 
 ![设置页](docs/screenshot-settings.png)
 
+## 下载安装（Release）
+
+在 [Releases 页面](https://github.com/sunlanda/tauri-app/releases) 下载对应平台的安装包：
+
+| 平台 | 安装包 |
+| --- | --- |
+| Windows 10/11 (x64) | `MorningBriefing_<版本>_x64-setup.exe`（NSIS 安装包，推荐）或 `MorningBriefing_<版本>_x64_en-US.msi` |
+| macOS 12+ (Apple Silicon) | `MorningBriefing_<版本>_aarch64.dmg` |
+| Linux (x64) | `MorningBriefing_<版本>_amd64.AppImage`（免安装）、`*_amd64.deb`、`*.x86_64.rpm` |
+
+> 安装包未做代码签名：Windows 首次运行若出现 SmartScreen 提示，点「更多信息 → 仍要运行」；macOS 首次请右键 App →「打开」，或执行 `xattr -cr /Applications/MorningBriefing.app`。
+
+**打包与发布**（本地多端打包命令、GitHub Actions 一键构建三端并发布 Release、代码签名）见 [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md)。发布新版本只需：改好 3 处版本号 → 提交 → `git tag v0.2.0 && git push origin v0.2.0`，GitHub Actions 会自动构建 Windows / macOS / Linux 安装包并创建 GitHub Release。
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -32,7 +46,7 @@
 
 ## 快速开始
 
-前置条件：Node.js 18+ 与 `pnpm`、Rust stable 工具链，以及对应平台的 Tauri 依赖（Windows 需要 MSVC 生成工具 + WebView2，macOS 需要 Xcode Command Line Tools，Linux 需要 `libwebkit2gtk-4.1-dev` 等，详见 <https://tauri.app/start/prerequisites/>）。
+前置条件：Node.js 22（自带 Corepack，执行 `corepack enable pnpm` 即可启用 pnpm 11）、Rust stable 工具链，以及对应平台的 Tauri 依赖（Windows 需要 VS 2022 生成工具的 C++ 工作负载 + WebView2，macOS 需要 Xcode Command Line Tools，Linux 需要 `libwebkit2gtk-4.1-dev` 等，详见 <https://tauri.app/start/prerequisites/> 与 [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md)）。
 
 ```bash
 pnpm install
