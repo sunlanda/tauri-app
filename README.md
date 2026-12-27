@@ -26,13 +26,14 @@
 
 | 平台 | 安装包 |
 | --- | --- |
+| Android (ARM64) | `MorningBriefing_<版本>_android-arm64.apk` |
 | Windows 10/11 (x64) | `MorningBriefing_<版本>_x64-setup.exe`（NSIS 安装包，推荐）或 `MorningBriefing_<版本>_x64_en-US.msi` |
 | macOS 12+ (Apple Silicon) | `MorningBriefing_<版本>_aarch64.dmg` |
 | Linux (x64) | `MorningBriefing_<版本>_amd64.AppImage`（免安装）、`*_amd64.deb`、`*.x86_64.rpm` |
 
 > 安装包未做代码签名：Windows 首次运行若出现 SmartScreen 提示，点「更多信息 → 仍要运行」；macOS 首次请右键 App →「打开」，或执行 `xattr -cr /Applications/MorningBriefing.app`。
 
-**打包与发布**（本地多端打包命令、GitHub Actions 一键构建三端并发布 Release、代码签名）见 [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md)。发布新版本只需：改好 3 处版本号 → 提交 → `git tag v0.2.0 && git push origin v0.2.0`，GitHub Actions 会自动构建 Windows / macOS / Linux 安装包并创建 GitHub Release。
+**打包与发布**（本地多端打包命令、GitHub Actions 一键构建并发布 Release、代码签名）见 [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md)。发布新版本只需：改好版本号 → 提交 → `git tag v0.2.0 && git push origin v0.2.0`，GitHub Actions 会自动构建 Android APK 及 Windows / macOS / Linux 安装包并创建 GitHub Release。
 
 ## 技术栈
 

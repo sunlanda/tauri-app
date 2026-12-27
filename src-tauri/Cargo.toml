@@ -1,6 +1,6 @@
 [package]
 name = "tauri-app"
-version = "0.1.0"
+version = "0.2.0"
 description = "晨读 · AI 科技早报：每日 10 条 AI / 大模型 / 国内科技简报，支持人声播讲"
 authors = ["sunlanda"]
 edition = "2021"

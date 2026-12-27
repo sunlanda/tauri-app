@@ -1,7 +1,7 @@
 name: Build & Release
 
 # 触发方式：
-#   1) 推送 v* 标签（推荐）：git tag v0.1.0 && git push origin v0.1.0
+#   1) 推送 v* 标签（推荐）：git tag v0.2.0 && git push origin v0.2.0
 #   2) 在 Actions 页面手动运行（workflow_dispatch），填写要发布的 tag
 on:
   push:
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布（或重新构建）的版本 tag，例如 v0.1.0'
+        description: '要发布（或重新构建）的版本 tag，例如 v0.2.0'
         required: true
-        default: 'v0.1.0'
+        default: 'v0.2.0'
 
 permissions:
   contents: write
@@ -54,6 +54,7 @@ jobs:
               '',
               '| 平台 | 文件 |',
               '| --- | --- |',
+              '| Android (ARM64) | `MorningBriefing_*_android-arm64.apk` |',
               '| Windows 10/11 (x64) | `MorningBriefing_*_x64-setup.exe`（推荐，NSIS 安装包）或 `MorningBriefing_*_x64_en-US.msi` |',
               '| macOS 12+ (Apple Silicon) | `MorningBriefing_*_aarch64.dmg` |',
               '| Linux (x64) | `*_amd64.AppImage`（免安装）、`*_amd64.deb`（Debian/Ubuntu）、`*.x86_64.rpm`（Fedora/RHEL） |',
@@ -141,3 +142,71 @@ jobs:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           tagName: ${{ needs.create-release.outputs.tag }}
           args: ${{ matrix.args }}
+
+  build-android:
+    name: 打包 Android (ARM64)
+    needs: create-release
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本取自 package.json 的 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装 Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: 安装 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK 组件
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: 安装依赖并运行前端单测
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: 构建 Android APK
+        run: pnpm tauri android build --ci --apk --target aarch64
+
+      - name: 规范 APK 文件名
+        env:
+          RELEASE_TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          mapfile -t apk_files < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk')
+          if [ "${#apk_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one APK, found ${#apk_files[@]}."
+            printf '%s\n' "${apk_files[@]}"
+            exit 1
+          fi
+          cp "${apk_files[0]}" "MorningBriefing_${RELEASE_TAG}_android-arm64.apk"
+
+      - name: 上传 APK 构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: MorningBriefing-${{ needs.create-release.outputs.tag }}-android-arm64
+          path: MorningBriefing_${{ needs.create-release.outputs.tag }}_android-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 上传 APK 到 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.create-release.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" "MorningBriefing_${RELEASE_TAG}_android-arm64.apk" --clobber --repo "${{ github.repository }}"

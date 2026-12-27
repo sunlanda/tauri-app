@@ -1,9 +1,9 @@
 # 打包与发布指南（多端 + GitHub Release）
 
-本文档说明如何为本项目打 Windows / macOS / Linux 安装包，以及如何通过 GitHub Actions 一键构建多端并发布到 GitHub Release。
+本文档说明如何为本项目构建 Android APK、Windows / macOS / Linux 安装包，以及如何通过 GitHub Actions 一键发布到 GitHub Release。
 
 - 应用名（productName）：`MorningBriefing`，包名 / 二进制名：`tauri-app`
-- 当前版本：`0.1.0`，发布 tag 约定为 `v0.1.0`（`v` + 版本号）
+- 当前版本：`0.2.0`，发布 tag 约定为 `v0.2.0`（`v` + 版本号）
 
 ---
 
@@ -13,9 +13,9 @@
 
 | 文件 | 字段 |
 | --- | --- |
-| `package.json` | `"version": "0.1.0"`（仅展示用） |
-| `src-tauri/tauri.conf.json` | `"version": "0.1.0"`（决定安装包文件名与 App 版本） |
-| `src-tauri/Cargo.toml` | `[package] version = "0.1.0"` |
+| `package.json` | `"version": "0.2.0"`（仅展示用） |
+| `src-tauri/tauri.conf.json` | `"version": "0.2.0"`（决定安装包文件名与 App 版本） |
+| `src-tauri/Cargo.toml` | `[package] version = "0.2.0"` |
 
 然后提交并打 tag：
 
@@ -23,7 +23,7 @@
 git add -A
 git commit -m "chore: 发布 v0.2.0"
 git tag v0.2.0
-git push origin main --tags
+git push origin main v0.2.0
 ```
 
 推送 `v*` 标签会自动触发下面的 GitHub Actions 发布流水线。
@@ -36,12 +36,12 @@ git push origin main --tags
 
 ### 触发方式
 
-1. **推送 tag（推荐）**：`git tag v0.1.0 && git push origin v0.1.0`
-2. **手动触发**：仓库 **Actions → Build & Release → Run workflow**，填写要发布的 tag（会创建 tag / Release 并上传产物）
+1. **推送 tag（推荐）**：`git tag v0.2.0 && git push origin v0.2.0`
+2. **手动触发**：仓库 **Actions → Build & Release → Run workflow**，填写要发布的 tag（会创建 Release 并上传产物）
 3. 或命令行手动触发：
 
    ```bash
-   gh workflow run release.yml -R sunlanda/tauri-app -f tag=v0.1.0
+   gh workflow run release.yml -R sunlanda/tauri-app -f tag=v0.2.0
    gh run list -R sunlanda/tauri-app --workflow release.yml --limit 3
    gh run watch -R sunlanda/tauri-app            # 实时看进度
    ```
@@ -50,6 +50,7 @@ git push origin main --tags
 
 | Job | 运行环境 | 产物 |
 | --- | --- | --- |
+| `build-android` | ubuntu-22.04 | `MorningBriefing_<tag>_android-arm64.apk`（ARM64） |
 | `create-release` | ubuntu-latest | 用 `GITHUB_TOKEN` 创建（或复用）GitHub Release，并写入发布说明 |
 | `build` · Windows (x64) | windows-latest | `MorningBriefing_<ver>_x64-setup.exe`（NSIS 安装包，推荐）、`MorningBriefing_<ver>_x64_en-US.msi` |
 | `build` · macOS (Apple Silicon) | macos-latest | `MorningBriefing_<ver>_aarch64.dmg` |
@@ -150,6 +151,17 @@ pnpm tauri build
 产物：`src-tauri/target/release/bundle/` 下的 `deb/MorningBriefing_0.1.0_amd64.deb`、`rpm/MorningBriefing-0.1.0-1.x86_64.rpm`、`appimage/MorningBriefing_0.1.0_amd64.AppImage`。
 
 > 可只打其中一种：`pnpm tauri build --bundles deb`（可选 `deb` `rpm` `appimage`）。
+
+### Android（ARM64）
+
+额外依赖：JDK 17、Android SDK Platform 35、Android Build Tools 35.0.0、Android NDK 27.2.12479018，以及 Rust 的 `aarch64-linux-android` target。Tauri CLI 会在首次构建时初始化 Android 工程。
+
+```bash
+rustup target add aarch64-linux-android
+pnpm tauri android build --ci --apk --target aarch64
+```
+
+APK 位于 `src-tauri/gen/android/app/build/outputs/apk/`。Release 工作流会生成并上传 ARM64 APK；仅支持 ARM64 的 Android 设备。
 
 ### 其他常用参数
 
