@@ -154,10 +154,11 @@ pnpm tauri build
 
 ### Android（ARM64）
 
-额外依赖：JDK 17、Android SDK Platform 35、Android Build Tools 35.0.0、Android NDK 27.2.12479018，以及 Rust 的 `aarch64-linux-android` target。Tauri CLI 会在首次构建时初始化 Android 工程。
+额外依赖：JDK 17、Android SDK Platform 35、Android Build Tools 35.0.0、Android NDK 27.2.12479018，以及 Rust 的 `aarch64-linux-android` target。先初始化 Android 工程，再构建 APK：
 
 ```bash
 rustup target add aarch64-linux-android
+pnpm tauri android init --ci
 pnpm tauri android build --ci --apk --target aarch64
 ```
 
